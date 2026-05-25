@@ -1,0 +1,39 @@
+services:
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports:
+      - "16686:16686"
+      - "14317:4317"
+      - "14318:4318"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+  airline-agent:
+    build: .
+    command: uvicorn travel_mesh.airline_agent.server:app --host 0.0.0.0 --port 10001
+    ports: ["10001:10001"]
+    env_file: .env
+    depends_on: [jaeger]
+  hotel-agent:
+    build: .
+    command: uvicorn travel_mesh.hotel_agent.server:app --host 0.0.0.0 --port 10002
+    ports: ["10002:10002"]
+    env_file: .env
+    depends_on: [jaeger]
+  activity-agent:
+    build: .
+    command: uvicorn travel_mesh.activity_agent.server:app --host 0.0.0.0 --port 10003
+    ports: ["10003:10003"]
+    env_file: .env
+    depends_on: [jaeger]
+  host-agent:
+    build: .
+    command: uvicorn travel_mesh.host_agent.server:app --host 0.0.0.0 --port 10000
+    ports: ["10000:10000"]
+    env_file: .env
+    depends_on: [airline-agent, hotel-agent, activity-agent, jaeger]
+  streamlit-ui:
+    build: .
+    command: streamlit run src/travel_mesh/ui/streamlit_app.py --server.port 8501 --server.address 0.0.0.0
+    ports: ["8501:8501"]
+    env_file: .env
+    depends_on: [host-agent]
